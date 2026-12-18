@@ -2,6 +2,7 @@
 fastapi==0.115.12
 uvicorn==0.34.2
 # Inference (CPU wheels for CPython 3.12, manylinux x86_64).
-onnxruntime==1.20.1
+# The 1.20.1 wheel aborts at import when Hyperlight lacks /proc/cpuinfo.
+onnxruntime==1.32.0
 tokenizers==0.21.0
 numpy==2.2.1

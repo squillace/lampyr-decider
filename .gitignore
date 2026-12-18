@@ -7,3 +7,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .venv/
+# Optional machine-local package index settings for the rootfs build
+/services/decider/pip-build.conf
+# Machine-local link to the installed platform manifests (Lampyr v0.1.1)
+/k8s

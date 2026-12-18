@@ -39,6 +39,7 @@ The user chose the small int8 ONNX NLI path, and the System One API shape keeps 
 Check these first, roughly in order:
 
 1. **Native wheels in the guest.**
+   - ONNX Runtime 1.20.1 aborted at import because the Hyperlight guest has no `/proc/cpuinfo`. The pinned 1.32.0 CPU wheel tolerates this and can run the model in the guest. Recheck model loading and inference with the smoke requests when changing this pin.
    - onnxruntime's `.so` files need `libstdc++.so.6`, `libgcc_s.so.1`, `libpthread`, `libdl` and `librt` (copied in), and may need others.
    - If the import fails, run `ldd` on `onnxruntime/capi/onnxruntime_pybind11_state*.so` in the dependencies stage and copy whatever is missing.
 2. **The prune step** in `Dockerfile.rootfs` removes `sympy`, `mpmath` and some onnxruntime tool subpackages. If an `ImportError` names any of them, delete that line.

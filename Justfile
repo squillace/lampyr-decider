@@ -39,6 +39,10 @@ deploy:
 smoke url:
     bash scripts/smoke.sh {{url}}
 
+# Load-test POST /v1/systemone with hey: just load https://decider.default.localhost:PORT
+load url:
+    bash scripts/load.sh {{quote(url)}}
+
 # Remove the cluster, its registry and network.
 cluster-down:
     LAMPYR_CLUSTER={{cluster}} bash scripts/cluster-down.sh

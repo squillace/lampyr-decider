@@ -12,7 +12,7 @@ Each answer comes back as a calibrated-looking probability distribution over the
 
 The backend is not a System One model. It is a **6-layer, int8-quantised NLI cross-encoder** (`MoritzLaurer/xtremedistil-l6-h256-zeroshot-v1.1-all-33`, 13 MB ONNX, MIT). Every option becomes an entailment hypothesis, as in zero-shot classification. Read [Limitations](#limitations) before relying on its numbers.
 
-> **Status: Lampyr deployment untested.** The standalone Python service has been tested locally. The Lampyr commands follow the docs for Lampyr v0.1.1, which is experimental. See [docs/design.md](docs/design.md#unverified-assumptions) for what needs checking first.
+> **Status:** Standalone Python inference and end-to-end inference through the Lampyr v0.1.1 k3d deployment have been verified. See [docs/design.md](docs/design.md#unverified-assumptions) for remaining assumptions.
 
 ## Architecture
 
@@ -66,6 +66,8 @@ export PATH="$HOME/.local/bin:$PATH"
 ly doctor
 ```
 
+The rootfs build uses PyPI by default. If your network requires a different public HTTPS package index, create a local `services/decider/pip-build.conf` with `[global]` and `index-url = https://your-mirror.example/simple` on separate lines. The file is Git-ignored and used only during the dependency build. Do not put credentials in the Docker build context.
+
 ## Quick start
 
 ```bash
@@ -76,6 +78,25 @@ bash scripts/cluster-down.sh     # when finished
 ```
 
 If you have `just`, the same steps are `just cluster-up deploy`, then `just smoke URL`. Set `LAMPYR_CLUSTER` to use a different cluster name (at most 32 characters).
+
+To build without deploying, run `ly build services/decider`.
+
+If v0.1.1 reports a missing `k8s/hyperlight-device-plugin.yaml` during cluster startup, link the already installed platform manifests into the workspace and retry:
+
+```bash
+ln -sT "${LAMPYR_HOME:-$HOME/.lampyr}/platforms/0.1.1/k8s" k8s
+just cluster-up
+```
+
+Lampyr rejects inline Docker credentials. Use a Docker credential helper, or, for public images on the default local Docker daemon, run cluster startup with a temporary empty config:
+
+```bash
+(
+  docker_config=$(mktemp -d)
+  trap 'rmdir -- "$docker_config"' EXIT
+  DOCKER_CONFIG="$docker_config" just cluster-up
+)
+```
 
 There are two other ways to run it:
 
@@ -96,6 +117,19 @@ python3 examples/route_ticket.py "My package was marked delivered, but I never r
 The client sends a `choice` question for the support team and a `noul` question for same-day urgency in one `POST /v1/systemone` request. It prints a suggested team, a confidence score, and an urgency score. These are model outputs, not calibrated probabilities or automatic routing rules.
 
 Use `--url` or `DECIDER_URL` to point at another decider instance. If it requires a bearer token, set `DECIDER_API_KEY` in the client's environment.
+
+## Load test
+
+With `hey` installed, set `URL` to the URL printed by `just deploy` and run `just load "$URL"`. It warms the endpoint, then sends 504 measured requests at concurrency 8. When overriding `N` or `C`, choose an `N` divisible by `C`: `hey` otherwise drops the remainder. The recipe exits nonzero for warm-up failures, non-200 responses, or transport errors.
+
+On Lampyr v0.1.1, the default 2 GiB Fiberd pod can shed clones under this workload, returning `503 no Fiber is available for this Revision`. If the node has enough memory, resize the active revision before the benchmark:
+
+```bash
+ly scale --context k3d-lampyr-decider --max-fibers 256 services/decider
+just load "$URL"
+```
+
+In v0.1.1 this also raises the pod's memory request and limit to 4.5 GiB. It applies to the active revision; reapply it after deploying a new revision if needed. Use your cluster's context if you set `LAMPYR_CLUSTER`.
 
 ## API
 
@@ -175,7 +209,6 @@ That model is about 90 MB instead of 13 MB, which grows the initrd. Check `resou
 - **Cost grows with options.** It is a cross-encoder, so each option re-reads the state: K options cost K forward passes, and nothing from the state is cached.
 - **512-token window.** Longer state is truncated from the premise side, and the response then includes `"truncated": true`.
 - **First-request latency.** The model is loaded lazily on each new fiber.
-- **Lampyr deployment untested.** See the status note above.
 
 ## License
 

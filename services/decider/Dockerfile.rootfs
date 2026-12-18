@@ -15,8 +15,10 @@ RUN apt-get update \
  && cp -L /lib/x86_64-linux-gnu/libgcc_s.so.1 /lib/x86_64-linux-gnu/librt.so.1 \
           /lib/x86_64-linux-gnu/libpthread.so.0 /lib/x86_64-linux-gnu/libdl.so.2 /native/lib/x86_64-linux-gnu/
 
-COPY requirements.txt ./
-RUN pip install --no-cache-dir --only-binary=:all: --target=/dependencies -r requirements.txt \
+# Lampyr does not forward pip build arguments; bind optional local settings only for this step.
+RUN --mount=type=bind,target=/inputs \
+    PIP_CONFIG_FILE=/inputs/pip-build.conf pip install --no-cache-dir --only-binary=:all: \
+        --target=/dependencies -r /inputs/requirements.txt \
  # The rootfs is loaded as an initrd, so its size costs guest memory. Drop what serving never imports:
  # sympy/mpmath are only used by onnxruntime's offline tools (symbolic shape inference, quantization).
  # Revert this line if an ImportError mentions them.
