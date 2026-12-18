@@ -1,0 +1,7 @@
+# Serving stack (same FastAPI/Uvicorn pins as Lampyr's hello-python-standalone example).
+fastapi==0.115.12
+uvicorn==0.34.2
+# Inference (CPU wheels for CPython 3.12, manylinux x86_64).
+onnxruntime==1.20.1
+tokenizers==0.21.0
+numpy==2.2.1

@@ -1,0 +1,7 @@
+# Provider config for `ly cluster install --provider k3d` (see repos/lampyr/docs/cluster-k3d.md).
+# The provider rejects a changed registryPort on reinstall, so choose ports before the first install.
+registryPort: 5002   # installation-owned registry on 127.0.0.1; deploy.sh reads this value
+httpPort: 0          # 0 assigns a free loopback port; `ly deploy` prints the URL
+httpsPort: 0
+# When installing from a Lampyr checkout instead of a release, start from the mirrored
+# build/preview-kind.yaml and add the three keys above (cluster-k3d.md, "Install from a checkout").

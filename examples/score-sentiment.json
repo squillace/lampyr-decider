@@ -1,0 +1,15 @@
+{
+  "state": "The update broke my login twice this week and support never answered. I'm cancelling.",
+  "model": "decider",
+  "questions": {
+    "sentiment": {
+      "type": "score",
+      "instructions": "The customer's sentiment is",
+      "criteria": ["very negative", "negative", "neutral", "positive", "very positive"]
+    },
+    "churn": {
+      "type": "noul",
+      "criteria": {"true": "The customer intends to cancel.", "false": "The customer intends to stay."}
+    }
+  }
+}

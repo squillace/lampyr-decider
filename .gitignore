@@ -1,0 +1,9 @@
+# Lampyr machine state (build output, artifacts, runtime data)
+.lampyr/
+# Locally downloaded model (the rootfs build fetches its own pinned copy)
+models/
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/

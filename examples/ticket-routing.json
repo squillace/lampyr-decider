@@ -1,0 +1,19 @@
+{
+  "state": "I was charged twice for order 1182. Please refund one of the charges.",
+  "model": "decider",
+  "questions": {
+    "team": {
+      "type": "choice",
+      "instructions": "This ticket should be handled by",
+      "criteria": {
+        "billing": "charges, invoices and refunds",
+        "shipping": "deliveries and tracking",
+        "returns": "exchanges and returned items"
+      }
+    },
+    "urgent": {
+      "type": "noul",
+      "instructions": "Does this need a reply today?"
+    }
+  }
+}

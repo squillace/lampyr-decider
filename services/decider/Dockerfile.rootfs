@@ -1,0 +1,42 @@
+# Root file system for the decider fiber. `ly build` builds this with the service directory as
+# context and provides the `hluk-python-rootfs` base (Hyperlight-Unikraft, Python 3.12).
+
+FROM python:3.12-slim-bookworm AS dependencies
+WORKDIR /build
+
+# Native libraries that onnxruntime, tokenizers and numpy link against but the hluk Python rootfs
+# may not ship. Copied with -L so symlinks (libstdc++.so.6 -> libstdc++.so.6.0.x) become real files.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libstdc++6 \
+ && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /native/usr/lib/x86_64-linux-gnu /native/lib/x86_64-linux-gnu \
+ && cp -L /usr/lib/x86_64-linux-gnu/libstdc++.so.6 /native/usr/lib/x86_64-linux-gnu/ \
+ && cp -L /usr/lib/x86_64-linux-gnu/libssl.so.3 /usr/lib/x86_64-linux-gnu/libcrypto.so.3 /native/usr/lib/x86_64-linux-gnu/ \
+ && cp -L /lib/x86_64-linux-gnu/libgcc_s.so.1 /lib/x86_64-linux-gnu/librt.so.1 \
+          /lib/x86_64-linux-gnu/libpthread.so.0 /lib/x86_64-linux-gnu/libdl.so.2 /native/lib/x86_64-linux-gnu/
+
+COPY requirements.txt ./
+RUN pip install --no-cache-dir --only-binary=:all: --target=/dependencies -r requirements.txt \
+ # The rootfs is loaded as an initrd, so its size costs guest memory. Drop what serving never imports:
+ # sympy/mpmath are only used by onnxruntime's offline tools (symbolic shape inference, quantization).
+ # Revert this line if an ImportError mentions them.
+ && rm -rf /dependencies/sympy /dependencies/mpmath /dependencies/onnxruntime/tools \
+           /dependencies/onnxruntime/transformers /dependencies/onnxruntime/quantization \
+ && find /dependencies -depth -type d \( -name __pycache__ -o -name tests \) -exec rm -rf {} +
+
+# Model: pinned Hugging Face revision; the ONNX file is verified against its LFS sha256.
+# To swap models, change these defaults (see README "Changing the model").
+ARG MODEL_REPO=MoritzLaurer/xtremedistil-l6-h256-zeroshot-v1.1-all-33
+ARG MODEL_REVISION=c07f66d9cbf781191bee66edfe8ad7856f045781
+ARG MODEL_FILE=onnx/model_quantized.onnx
+ARG MODEL_SHA256=534df3a88f340b6d5f3ebf31d522b2aa03520b70bd9291ab0724cf15d7b28001
+COPY tools/fetch_model.py ./
+RUN python fetch_model.py --repo "$MODEL_REPO" --revision "$MODEL_REVISION" \
+      --file "$MODEL_FILE" --sha256 "$MODEL_SHA256" --out /model
+
+FROM hluk-python-rootfs:latest AS rootfs
+COPY --from=dependencies /native/ /
+COPY --from=dependencies /dependencies /usr/local/lib/python3.12/site-packages/
+COPY --from=dependencies /model /models/decider
+COPY application.py server.py /
+COPY decider /decider

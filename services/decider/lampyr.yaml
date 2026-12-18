@@ -1,0 +1,18 @@
+apiVersion: lampyr.dev/v1alpha1
+kind: Project
+name: decider
+runtime: python
+application:
+    type: standalone
+    command: /server.py
+resources:
+    # Guest scratch memory. Covers the initrd (Python + onnxruntime + numpy + model, ~120 MB),
+    # the loaded ONNX session and request buffers, with headroom for Fiberd's dirty-page count.
+    memory: 1Gi
+    cpu: 500m
+execution:
+    # Loading onnxruntime and the model costs one cold start per fiber. Reuse keeps a live
+    # fiber (and its loaded model) for later requests until it has been idle for idleTimeout.
+    # Delete this block for Lampyr's default fresh-fiber-per-request isolation.
+    mode: reuse
+    idleTimeout: 60s
